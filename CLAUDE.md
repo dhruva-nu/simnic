@@ -32,7 +32,28 @@ errors/
 DBError                                  errors/db
 ├── TableExistsError
 ├── TableNotFoundError
-└── ForeignKeyError
-    ├── ReferencedTableNotFoundError
-    └── ReferencedColumnNotFoundError
+├── ForeignKeyError
+│   ├── ReferencedTableNotFoundError
+│   └── ReferencedColumnNotFoundError
+└── RowError                             (insert)
+    ├── UnknownColumnError
+    ├── NotNullViolationError
+    ├── ColumnTypeError
+    ├── StringTooLongError
+    ├── UniqueViolationError
+    └── ForeignKeyViolationError
 ```
+
+## Docstring Standards
+
+- All public functions and classes require docstrings.
+- Prefer single-line docstrings.
+- Never repeat function names, parameter names or type annotations
+  without adding meaningful information.
+- Document behavioral contracts, side effects and constraints.
+- Document exceptions only when their conditions are non-obvious.
+- Explain why, rather than restating what the implementation does.
+- Use multiline docstrings only when additional context is necessary.
+- Do not generate Args, Returns, Raises or Examples sections
+  unless they provide information not already present in the signature.
+- Do not add filler documentation solely to satisfy linting rules.

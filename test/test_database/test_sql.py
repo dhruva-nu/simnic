@@ -1,6 +1,10 @@
+from datetime import date, datetime
+from decimal import Decimal
+from uuid import UUID
+
 from pydantic import ValidationError
 
-from database.sql import SQL, Dialect, Field, FieldType, ForeignKey, Index, Table
+from database import SQL, Dialect, Field, FieldType, ForeignKey, Index, Table
 from errors.db import DBError
 
 
@@ -143,6 +147,69 @@ print("\n--- whole database ---")
 print(db)
 
 
+# --- data ---
+# id columns are auto_increment, so they're left out and numbered 1, 2, 3, ...
+
+db.insert(
+    "users",
+    {"email": "asha@example.com", "name": "Asha Rao", "created_at": datetime(2026, 1, 4, 9, 15)},
+    {"email": "ben@example.com", "name": "Ben Okafor", "created_at": datetime(2026, 2, 11, 18, 2)},
+    {"email": "chen@example.com", "name": "Chen Wei", "created_at": datetime(2026, 3, 20, 7, 45)},
+    {"email": "dana@example.com", "name": None, "is_active": False, "created_at": datetime(2026, 5, 1, 12, 0)},
+    {"email": "eli@example.com", "name": "Eli Moreau", "created_at": datetime(2026, 6, 30, 22, 10)},
+)
+
+db.insert(
+    "posts",
+    {"user_id": 1, "title": "Hello, world", "body": "First post on the new blog.", "published_on": date(2026, 1, 5)},
+    {"user_id": 1, "title": "Mocking databases in Python", "body": "Why simnic checks foreign keys on every insert.", "published_on": date(2026, 2, 1)},
+    {"user_id": 2, "title": "Weekend hike", "body": "Twelve kilometres, three waterfalls.", "published_on": date(2026, 3, 8)},
+    {"user_id": 3, "title": "Draft: indexing notes", "body": None},
+)
+
+db.insert(
+    "comments",
+    {"post_id": 1, "user_id": 2, "body": "Welcome!"},
+    {"post_id": 1, "user_id": 1, "parent_id": 1, "body": "Thanks Ben!"},  # reply to comment 1, same insert
+    {"post_id": 2, "user_id": 3, "body": "Great write-up, the FK part was useful."},
+    {"post_id": 3, "user_id": None, "body": "Where was this?"},  # user deleted -> NULL
+)
+
+db.insert("tags", {"slug": "intro"}, {"slug": "python"}, {"slug": "outdoors"}, {"slug": "databases"})
+db.insert(
+    "post_tags",
+    {"post_id": 1, "tag_id": 1},
+    {"post_id": 2, "tag_id": 2},
+    {"post_id": 2, "tag_id": 4},
+    {"post_id": 3, "tag_id": 3},
+)
+
+keyboard = UUID("6f1c2a9e-0b7d-4e3a-9c51-2d8f4b6a1e01")
+mug = UUID("a3e4b5c6-7d8e-4f90-a1b2-c3d4e5f60718")
+lamp = UUID("0c9d8e7f-6a5b-4c3d-8e2f-1a0b9c8d7e6f")
+db.insert(
+    "products",
+    {"id": keyboard, "sku": "KB-001", "name": "Mechanical keyboard", "price": Decimal("89.99"), "weight_kg": 0.95,
+     "attributes": {"switches": "brown", "layout": "US"}},
+    {"id": mug, "sku": "MUG-12", "name": "Enamel mug", "price": Decimal("14.50"), "weight_kg": 0.3},
+    {"id": lamp, "sku": "LMP-7", "name": "Desk lamp", "price": Decimal("42.00"), "thumbnail": b"\x89PNG\r\n\x1a\n" + bytes(120)},
+)
+
+db.insert(
+    "orders",
+    {"user_id": 1, "product_id": keyboard, "placed_at": datetime(2026, 7, 2, 10, 30), "status": "shipped"},
+    {"user_id": 2, "product_id": mug, "quantity": 4, "placed_at": datetime(2026, 7, 3, 16, 5)},
+    {"user_id": 2, "product_id": lamp, "placed_at": datetime(2026, 7, 3, 16, 6), "status": "cancelled"},
+    {"user_id": 5, "product_id": mug, "quantity": 2, "placed_at": datetime(2026, 8, 14, 9, 0)},
+)
+
+print("\n--- data ---")
+db.tables.print_rows()
+
+print("\n--- just users ---")
+db.tables.print_rows("users")
+
+
 print("\n--- errors ---")
 
 # Errors the mock DB raises (custom, all DBError).
@@ -167,6 +234,17 @@ bad_calls = {
         )
     ),
     "print unknown table": lambda: db.tables.print("user"),
+    "insert into unknown table": lambda: db.insert("customers", {"id": 1}),
+    "unknown column": lambda: db.insert("users", {"email": "x@example.com", "age": 30, "created_at": datetime.now()}),
+    "missing NOT NULL": lambda: db.insert("users", {"email": "x@example.com"}),
+    "wrong type": lambda: db.insert("posts", {"user_id": "1", "title": "Typed?"}),
+    "string too long": lambda: db.insert("tags", {"slug": "x" * 51}),
+    "duplicate unique email": lambda: db.insert("users", {"email": "asha@example.com", "created_at": datetime.now()}),
+    "duplicate composite PK": lambda: db.insert("post_tags", {"post_id": 1, "tag_id": 1}),
+    "duplicate unique index": lambda: db.insert("products", {"id": UUID(int=1), "sku": "KB-001", "name": "Clone"}),
+    "FK row missing": lambda: db.insert("posts", {"user_id": 99, "title": "Ghost post"}),
+    # The second row fails, so the first isn't inserted either.
+    "all-or-nothing": lambda: db.insert("tags", {"slug": "kept?"}, {"slug": "intro"}),
 }
 for label, call in bad_calls.items():
     try:
@@ -190,3 +268,4 @@ except ValidationError as e:
     print(f"bad primary key: ValidationError: {e.errors()[0]['msg']}")
 
 print("\ntables after errors:", list(db.tables))
+print("row counts after errors:", {name: len(t.rows) for name, t in db.tables.items()})
