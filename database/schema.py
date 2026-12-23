@@ -1,10 +1,12 @@
+from decimal import Decimal
 from typing import Any, Self
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, PrivateAttr, field_validator, model_validator
 from pydantic import Field as PydanticField
 
 from database.enums import FieldType
 from database.helpers.render import render_table
+from database.helpers.rows import UniqueKeys, unique_key
 from database.helpers.validate import require_columns, require_unique
 
 
@@ -40,11 +42,12 @@ class Table(BaseModel):
     primary_key: list[str] = []  # empty -> the first column
     indexes: list[Index] = []
     rows: list[dict[str, Any]] = []  # filled by SQL.insert
+    last_ids: dict[str, int | float | Decimal] = {}  # highest value so far per auto_increment column
+    _used_keys: UniqueKeys = PrivateAttr(default_factory=dict)  # lets SQL.insert check uniqueness without scanning rows
 
     @field_validator("primary_key", mode="before")
     @classmethod
     def _wrap_single_key(cls, value: Any) -> Any:
-        """Accept ``primary_key="id"`` as shorthand for ``["id"]``; ``None`` means the default."""
         if value is None:
             return []
         return [value] if isinstance(value, str) else value
@@ -57,6 +60,11 @@ class Table(BaseModel):
         require_columns(names, self.primary_key, "primary key columns not in table")
         for idx in self.indexes:
             require_columns(names, idx.columns, f"index {idx.name!r} references unknown columns")
+        for col in self.columns:
+            if col.auto_increment:
+                used = [r[col.name] for r in self.rows if isinstance(r.get(col.name), (int, float, Decimal))]
+                self.last_ids[col.name] = max([self.last_ids.get(col.name, 0), *used])
+        self._used_keys = {g: {k for r in self.rows if (k := unique_key(r, g)) is not None} for g in self.unique_groups}
         return self
 
     @property
@@ -65,7 +73,6 @@ class Table(BaseModel):
 
     @property
     def unique_groups(self) -> list[tuple[str, ...]]:
-        """Column sets whose values must be unique: the primary key, unique columns, unique indexes."""
         groups = [tuple(self.primary_key)]
         groups += [(c.name,) for c in self.columns if c.unique]
         groups += [tuple(i.columns) for i in self.indexes if i.unique]

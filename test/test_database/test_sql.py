@@ -4,14 +4,11 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
-from database import SQL, Dialect, Field, FieldType, ForeignKey, Index, Table
+from database import SQL, Dialect, Field, FieldType, ForeignKey, Index, Table, this
 from errors.db import DBError
-
 
 db = SQL()
 
-print(db.dialect)
-print(db.tables)
 
 
 users = Table(
@@ -138,14 +135,7 @@ db.add_table(users, posts)
 db.add_table(comments, post_tags, tags)
 db.add_table(products, orders)
 
-db.tables.print()
-
-print("\n--- just orders and products ---")
-db.tables.print("orders", "products")
-
-print("\n--- whole database ---")
-print(db)
-
+#db.tables.print()
 
 # --- data ---
 # id columns are auto_increment, so they're left out and numbered 1, 2, 3, ...
@@ -203,69 +193,15 @@ db.insert(
     {"user_id": 5, "product_id": mug, "quantity": 2, "placed_at": datetime(2026, 8, 14, 9, 0)},
 )
 
-print("\n--- data ---")
-db.tables.print_rows()
-
-print("\n--- just users ---")
-db.tables.print_rows("users")
 
 
-print("\n--- errors ---")
+result = (db.query("posts")
+   .join("users", on=("user_id", "id"))
+   .where(lambda r: r["users.is_active"])
+   .order_by("published_on", desc=True).then_by("title")
+   .select("title", author="users.name")
+   .take(5))
+print(type(result))
 
-# Errors the mock DB raises (custom, all DBError).
-bad_calls = {
-    "duplicate table": lambda: db.add_table(users),
-    "unknown FK table": lambda: db.add_table(
-        Table(
-            table_name="invoices",
-            columns=[
-                Field(name="id", type=FieldType.INTEGER),
-                Field(name="customer_id", type=FieldType.INTEGER, references=ForeignKey(table="customers", column="id")),
-            ],
-        )
-    ),
-    "unknown FK column": lambda: db.add_table(
-        Table(
-            table_name="likes",
-            columns=[
-                Field(name="id", type=FieldType.INTEGER),
-                Field(name="user_id", type=FieldType.INTEGER, references=ForeignKey(table="users", column="uuid")),
-            ],
-        )
-    ),
-    "print unknown table": lambda: db.tables.print("user"),
-    "insert into unknown table": lambda: db.insert("customers", {"id": 1}),
-    "unknown column": lambda: db.insert("users", {"email": "x@example.com", "age": 30, "created_at": datetime.now()}),
-    "missing NOT NULL": lambda: db.insert("users", {"email": "x@example.com"}),
-    "wrong type": lambda: db.insert("posts", {"user_id": "1", "title": "Typed?"}),
-    "string too long": lambda: db.insert("tags", {"slug": "x" * 51}),
-    "duplicate unique email": lambda: db.insert("users", {"email": "asha@example.com", "created_at": datetime.now()}),
-    "duplicate composite PK": lambda: db.insert("post_tags", {"post_id": 1, "tag_id": 1}),
-    "duplicate unique index": lambda: db.insert("products", {"id": UUID(int=1), "sku": "KB-001", "name": "Clone"}),
-    "FK row missing": lambda: db.insert("posts", {"user_id": 99, "title": "Ghost post"}),
-    # The second row fails, so the first isn't inserted either.
-    "all-or-nothing": lambda: db.insert("tags", {"slug": "kept?"}, {"slug": "intro"}),
-}
-for label, call in bad_calls.items():
-    try:
-        call()
-        print(f"{label}: no error?!")
-    except DBError as e:
-        print(f"{label}: {type(e).__name__}: {e}")
-
-# Errors from simnic's own validation (built-in, surfaced by pydantic as ValidationError).
-try:
-    Table(
-        table_name="broken",
-        columns=[Field(name="id", type=FieldType.INTEGER), Field(name="id", type=FieldType.TEXT)],
-    )
-except ValidationError as e:
-    print(f"duplicate column: ValidationError: {e.errors()[0]['msg']}")
-
-try:
-    Table(table_name="broken", columns=[Field(name="id", type=FieldType.INTEGER)], primary_key="uuid")
-except ValidationError as e:
-    print(f"bad primary key: ValidationError: {e.errors()[0]['msg']}")
-
-print("\ntables after errors:", list(db.tables))
-print("row counts after errors:", {name: len(t.rows) for name, t in db.tables.items()})
+# print(db.tables.render("posts"))
+print(db.tables.print_rows("posts"))

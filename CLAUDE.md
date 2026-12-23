@@ -35,6 +35,9 @@ DBError                                  errors/db
 ├── ForeignKeyError
 │   ├── ReferencedTableNotFoundError
 │   └── ReferencedColumnNotFoundError
+├── QueryError                           (db.query)
+│   ├── ColumnNotFoundError
+│   └── AmbiguousColumnError
 └── RowError                             (insert)
     ├── UnknownColumnError
     ├── NotNullViolationError

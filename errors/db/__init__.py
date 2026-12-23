@@ -4,6 +4,7 @@ from errors.db.foreign_key import (
     ReferencedColumnNotFoundError,
     ReferencedTableNotFoundError,
 )
+from errors.db.query import AmbiguousColumnError, ColumnNotFoundError, QueryError
 from errors.db.row import (
     ColumnTypeError,
     ForeignKeyViolationError,
@@ -16,11 +17,14 @@ from errors.db.row import (
 from errors.db.table import TableExistsError, TableNotFoundError
 
 __all__ = [
+    "AmbiguousColumnError",
+    "ColumnNotFoundError",
     "ColumnTypeError",
     "DBError",
     "ForeignKeyError",
     "ForeignKeyViolationError",
     "NotNullViolationError",
+    "QueryError",
     "ReferencedColumnNotFoundError",
     "ReferencedTableNotFoundError",
     "RowError",
