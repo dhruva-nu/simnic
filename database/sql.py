@@ -44,8 +44,8 @@ class SQL(BaseModel):
         for group, keys in pending_keys.items():
             table._used_keys[group] |= keys
 
-    def query(self, table_name: str, alias: str | None = None) -> Query:
-        return Query.from_table(self.tables, table_name, alias)
+    def query(self, table_name: str) -> Query:
+        return Query.from_table(self.tables, table_name)
 
     def __str__(self) -> str:
         n = len(self.tables)

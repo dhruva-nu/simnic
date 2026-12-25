@@ -121,11 +121,9 @@ def test_join_with_predicate(db: SQL) -> None:
     assert rows == 3
 
 
-def test_self_join_needs_alias(db: SQL) -> None:
+def test_joining_a_table_twice_is_rejected(db: SQL) -> None:
     with pytest.raises(ValueError):
         db.query("comments").join("comments", on=("parent_id", "id"))
-    reply = db.query("comments").join("comments", on=("parent_id", "id"), alias="parent").single()
-    assert (reply["comments.body"], reply["parent.body"]) == ("reply", "root")
 
 
 def test_group_by(db: SQL) -> None:

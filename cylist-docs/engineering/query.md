@@ -84,7 +84,7 @@ These match SQL. `<`, `>`, `+`, `-`, method calls and `~` on `None` give `None`,
 db.query("users").join("posts", on=("id", "user_id")).select("users.name", "posts.title")
 ```
 
-After a join, columns are named `table.column`. The short name (`title`) works if only one table has it. Joining the same table twice needs `alias=`. `r.users.name` and `r["users.name"]` both work.
+After a join, columns are named `table.column`. The short name (`title`) works if only one table has it. A table can appear only once in a query, so joining it twice (or to itself) raises `ValueError`. `r.users.name` and `r["users.name"]` both work.
 
 ## Group and count
 

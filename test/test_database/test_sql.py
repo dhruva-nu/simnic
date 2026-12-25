@@ -193,15 +193,16 @@ db.insert(
     {"user_id": 5, "product_id": mug, "quantity": 2, "placed_at": datetime(2026, 8, 14, 9, 0)},
 )
 
-
-
-result = (db.query("posts")
-   .join("users", on=("user_id", "id"))
-   .where(lambda r: r["users.is_active"])
-   .order_by("published_on", desc=True).then_by("title")
-   .select("title", author="users.name")
-   .take(5))
-print(type(result))
+(
+    db.query("posts")
+    .join("users", on=("user_id", "id"))
+    .where(this.users.is_active)
+    .order_by("published_on", desc=True)
+    .then_by("title")
+    .select("title", author="users.name")
+    .take(5)
+    .print()
+)
 
 # print(db.tables.render("posts"))
 print(db.tables.print_rows("posts"))
